@@ -1,0 +1,29 @@
+# Baseline deterministic CI for advent-of-code-rust (Gerrit Verified+1)
+# Runs fast config/shell syntax checks and Cargo library/test compilation checks
+# in parallel. Uses `--lib` (since `src/main.rs`'s `aoc_main!` embeds private
+# gitignored `input/` files at compile time) and `--no-run` / `--list` for unit
+# tests so unfinished WIP Advent of Code puzzle stubs do not block CI.
+when:
+  - event: [pull_request, push, manual]
+    branch:
+      - ${CI_REPO_DEFAULT_BRANCH}
+
+steps:
+  lint-config:
+    image: registry.scrun.ch/clashthebunny/debian-toolbox:trixie
+    commands:
+      - "yamllint -d '{extends: relaxed, rules: {line-length: disable}}' .woodpecker"
+      - jq empty renovate.json
+      - bash -n test_tmux.sh
+    depends_on: []
+
+  rust-check:
+    image: rust:1-slim-bookworm
+    environment:
+      CARGO_TERM_COLOR: always
+    commands:
+      - cargo metadata --locked --format-version 1 > /dev/null
+      - cargo check --lib --locked
+      - cargo test --lib --no-run --locked
+      - cargo test --lib --locked -- --list
+    depends_on: []
